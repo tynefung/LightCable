@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+sender/node_modules/
+*.class
+*.dex
+*.apk.idsig
+.build/
+.toolchain/
+out/
+
+# 签名密钥与本地配置
+*.keystore
+*.jks
+*.p12
+local.properties
+
+# 编辑器与系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

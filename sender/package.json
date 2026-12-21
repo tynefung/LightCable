@@ -1,0 +1,12 @@
+{
+  "name": "lightcable-sender",
+  "version": "1.5.0",
+  "private": true,
+  "description": "LightCable 发送端构建脚本（内联 qrcode-generator）",
+  "scripts": {
+    "build": "node build-html.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  }
+}

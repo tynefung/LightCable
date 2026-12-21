@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightCable 发送端 · 光学文件传输</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#121821;
+    --panel-2:#0e141c;
+    --line:#1f2a37;
+    --text:#e7edf5;
+    --muted:#8595a8;
+    --accent:#38e1a4;
+    --accent-2:#3aa8ff;
+    --warn:#ffb020;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 600px at 12% -10%, rgba(58,168,255,.13), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(56,225,164,.10), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font:14px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    max-width:1280px;
+    margin:0 auto;
+    padding:22px 24px 30px;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{
+    width:38px;height:38px;border-radius:11px;
+    background:linear-gradient(140deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#05121a;font-weight:800;font-size:17px;
+    box-shadow:0 6px 22px rgba(56,225,164,.22);
+    flex:0 0 auto;
+  }
+  h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12.5px;margin:0}
+  .badge{
+    margin-left:auto;display:flex;gap:8px;align-items:center;
+    border:1px solid var(--line);background:var(--panel);
+    padding:6px 11px;border-radius:999px;color:var(--muted);font-size:12px;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+  .grid{display:grid;grid-template-columns:392px 1fr;gap:18px;align-items:stretch}
+  @media (max-width:960px){ .grid{grid-template-columns:1fr} }
+
+  .card{
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:16px;
+  }
+  .card h2{
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);margin:0 0 12px;font-weight:600;
+  }
+
+  /* 拖拽区 */
+  #drop{
+    border:1.5px dashed #2b3a4d;border-radius:13px;
+    padding:22px 16px;text-align:center;cursor:pointer;
+    transition:.18s border-color,.18s background,.18s transform;
+    background:rgba(58,168,255,.03);
+  }
+  #drop:hover{border-color:#3f5876;background:rgba(58,168,255,.07)}
+  #drop.over{border-color:var(--accent);background:rgba(56,225,164,.10);transform:scale(.995)}
+  #drop .ico{font-size:26px;line-height:1;margin-bottom:8px;opacity:.9}
+  #drop .main{font-size:14px;font-weight:600;margin-bottom:4px}
+  #drop .hint{color:var(--muted);font-size:12px}
+
+  .fileCard{display:none;margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.02)}
+  .fileCard.show{display:block}
+  .fname{font-weight:600;word-break:break-all;font-size:13.5px}
+  .fmeta{color:var(--muted);font-size:12px;margin-top:3px}
+
+  .rows{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .row label{color:var(--muted);font-size:12.5px}
+  select{
+    background:#0a1017;color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:6px 9px;font-size:12.5px;outline:none;
+  }
+  select:focus{border-color:#39506b}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:150px;height:4px;border-radius:99px;
+    background:#22303f;outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+    background:var(--accent);cursor:pointer;box-shadow:0 0 0 3px rgba(56,225,164,.16);
+  }
+  .val{color:var(--text);font-variant-numeric:tabular-nums;font-size:12.5px;min-width:42px;text-align:right}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .stat{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:11px;padding:9px 11px}
+  .stat .k{color:var(--muted);font-size:11px;letter-spacing:.05em}
+  .stat .v{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+
+  /* 二维码舞台 */
+  .stageCard{display:flex;flex-direction:column;gap:14px}
+  .stage{
+    position:relative;flex:1;min-height:430px;
+    display:grid;place-items:center;padding:14px;
+    border-radius:14px;background:#05080c;border:1px solid var(--line);
+    overflow:hidden;
+  }
+  #qr{display:block;image-rendering:pixelated;border-radius:6px;max-width:100%;max-height:100%}
+  .placeholder{color:#4b5c70;text-align:center;font-size:13px;line-height:1.9}
+  .placeholder .big{font-size:15px;color:#6b7f95;margin-bottom:6px}
+
+  .hud{
+    position:absolute;left:12px;top:12px;display:flex;gap:7px;align-items:center;
+    background:rgba(6,10,15,.78);border:1px solid #1d2836;border-radius:999px;
+    padding:5px 11px;font-size:12px;color:#b9c7d6;backdrop-filter:blur(6px);
+    font-variant-numeric:tabular-nums;
+  }
+  .hud b{color:var(--accent);font-weight:650}
+  .hud2{left:auto;right:12px}
+  .hud2 b{color:var(--accent-2)}
+
+  .bar{height:6px;border-radius:99px;background:#16202b;overflow:hidden}
+  .bar > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .12s linear}
+
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  button{
+    font:inherit;font-size:13px;font-weight:600;
+    border-radius:11px;padding:9px 16px;cursor:pointer;
+    border:1px solid var(--line);background:#182130;color:var(--text);
+    transition:.16s transform,.16s background,.16s border-color;
+  }
+  button:hover{background:#1e2937;border-color:#2c3d51}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{
+    background:linear-gradient(135deg,var(--accent),#22c98d);
+    border-color:transparent;color:#04140e;font-weight:700;
+    box-shadow:0 6px 18px rgba(56,225,164,.20);
+  }
+  button.primary:hover{filter:brightness(1.06)}
+  .spacer{flex:1}
+  .tip{color:var(--muted);font-size:12px}
+
+  /* 补发指定帧 */
+  .manual{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+  .manual .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .manual .mh label{color:var(--muted);font-size:12.5px}
+  .manual .mh .hint{color:#5d6e82;font-size:11px}
+  .manualRow{display:flex;gap:8px}
+  #manualInput{
+    flex:1;min-width:0;background:#0a1017;color:var(--text);
+    border:1px solid var(--line);border-radius:9px;padding:7px 9px;
+    font-size:12.5px;outline:none;font-variant-numeric:tabular-nums;
+  }
+  #manualInput:focus{border-color:#39506b}
+  #manualInput::placeholder{color:#4a5b6e}
+  .manual button{padding:7px 12px;font-size:12.5px;border-radius:9px;white-space:nowrap}
+  #btnAll{width:100%;margin-top:8px}
+  .manualNote{color:#7f91a6;font-size:11.5px;margin-top:7px;line-height:1.55}
+
+  /* 全屏 */
+  .stage:fullscreen{background:#fff;border:0;border-radius:0}
+  .stage:fullscreen #qr{max-height:96vh;max-width:96vw}
+  .stage:fullscreen .hud{background:rgba(0,0,0,.55);color:#fff}
+
+  footer{color:#5d6e82;font-size:12px;text-align:center;padding-top:2px}
+  .err{color:var(--warn);font-size:12.5px;margin-top:10px;display:none}
+  .err.show{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">LC</div>
+    <div>
+      <h1>LightCable 发送端</h1>
+      <p class="sub">把文件切成二维码帧连续播放，手机接收端逐帧扫描还原</p>
+    </div>
+    <div class="badge"><span class="dot"></span>本地运行 · 不联网</div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>选择文件</h2>
+      <div id="drop" tabindex="0">
+        <div class="ico">＋</div>
+        <div class="main">把文件拖到这里</div>
+        <div class="hint">或点击选择文件（建议 2MB 以内）</div>
+      </div>
+      <input type="file" id="file" hidden>
+      <div class="fileCard" id="fileCard">
+        <div class="fname" id="fname">—</div>
+        <div class="fmeta" id="fmeta">—</div>
+      </div>
+      <div class="err" id="err"></div>
+
+      <div class="rows">
+        <div class="row">
+          <label>每帧数据量</label>
+          <select id="chunk">
+            <option value="250">250 B · 好扫</option>
+            <option value="500" selected>500 B · 推荐</option>
+            <option value="900">900 B · 更快</option>
+            <option value="1300">1300 B · 最快</option>
+            <option value="1500">1500 B · 大文件</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>播放帧率</label>
+          <div style="display:flex;align-items:center;gap:10px">
+            <input type="range" id="fps" min="2" max="12" step="1" value="6">
+            <span class="val" id="fpsVal">6 fps</span>
+          </div>
+        </div>
+        <div class="row">
+          <label>纠错等级</label>
+          <select id="ecc">
+            <option value="L" selected>L · 容量最大</option>
+            <option value="M">M · 更耐反光</option>
+            <option value="Q">Q · 最稳但最慢</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">总帧数</div><div class="v" id="statFrames">—</div></div>
+        <div class="stat"><div class="k">预计传输</div><div class="v" id="statTime">—</div></div>
+        <div class="stat"><div class="k">有效速率</div><div class="v" id="statRate">—</div></div>
+        <div class="stat"><div class="k">二维码版本</div><div class="v" id="statVer">—</div></div>
+      </div>
+
+      <div class="manual">
+        <div class="mh">
+          <label>补发指定帧</label>
+          <span class="hint">帧号从 1 开始</span>
+        </div>
+        <div class="manualRow">
+          <input id="manualInput" type="text" placeholder="如 12,45,78 或 80-85" autocomplete="off">
+          <button id="btnManual" disabled>只播这些帧</button>
+        </div>
+        <button id="btnAll" style="display:none">恢复顺序播放全部</button>
+        <div class="manualNote" id="manualHint">接收端底部会列出缺失帧号，点一下可复制，粘贴到这里定向补发。</div>
+      </div>
+    </section>
+
+    <section class="card stageCard">
+      <h2>动态二维码</h2>
+      <div class="stage" id="stage">
+        <canvas id="qr" width="320" height="320" style="display:none"></canvas>
+        <div class="placeholder" id="ph">
+          <div class="big">等待文件</div>
+          <div>拖入文件后点击「开始播放」</div>
+          <div>手机打开 LightCable 接收端对准屏幕即可</div>
+        </div>
+        <div class="hud" id="hud" style="display:none">第 <b id="hudIdx">0</b> / <span id="hudTotal">0</span> 帧</div>
+        <div class="hud hud2" id="hud2" style="display:none">第 <b id="hudRound">1</b> 轮</div>
+      </div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="controls">
+        <button class="primary" id="btnPlay" disabled>开始播放</button>
+        <button id="btnRestart" disabled>从头再来</button>
+        <button id="btnFull" disabled>全屏放大</button>
+        <div class="spacer"></div>
+        <span class="tip" id="tip">屏幕亮度调到最高，手机与之保持平行</span>
+      </div>
+    </section>
+  </div>
+
+  <footer>LightCable · 协议 v2 · 16 字节帧头 + Base32 + CRC32 + RS 纠删码（15% 冗余，接收约 95% 帧即可还原）</footer>
+</div>
+
+<script>
+/*__QRCODE_LIB__*/
+</script>
+<script>
+/*__PROTOCOL__*/
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('qr'), ctx = canvas.getContext('2d', { alpha: false });
+
+  var S = {
+    bytes: null, name: '', type: '',
+    fileId: 0, chunks: [], total: 0, dataCount: 0, parityCount: 0,
+    cache: new Map(),
+    playing: false, pos: 0, order: [], round: 1, manual: null,
+    timer: null, lastTick: 0,
+    version: 0, chars: 0
+  };
+
+  function human(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1024 * 1024 * 1024) return (bytes / 1048576).toFixed(2) + ' MB';
+    return (bytes / 1073741824).toFixed(2) + ' GB';
+  }
+  function humanTime(sec) {
+    if (!isFinite(sec)) return '—';
+    if (sec < 60) return Math.max(1, Math.round(sec)) + ' 秒';
+    var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    return m + ' 分 ' + (s < 10 ? '0' + s : s) + ' 秒';
+  }
+  function showErr(msg) {
+    var el = $('err');
+    if (!msg) { el.className = 'err'; el.textContent = ''; return; }
+    el.className = 'err show'; el.textContent = msg;
+  }
+
+  /* ---------- 帧缓存：文本 → 二维码矩阵 ---------- */
+  function getFrame(i) {
+    var hit = S.cache.get(i);
+    if (hit) return hit;
+    var text = LC.frameText(S.fileId, S.dataCount, S.parityCount, i, S.chunks[i]);
+    var qr = qrcode(0, $('ecc').value);
+    qr.addData(text, 'Alphanumeric');
+    qr.make();
+    var n = qr.getModuleCount();
+    var modules = new Uint8Array(n * n);
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        modules[r * n + c] = qr.isDark(r, c) ? 1 : 0;
+      }
+    }
+    var frame = { n: n, modules: modules, chars: text.length };
+    S.cache.set(i, frame);
+    S.version = Math.round((n - 17) / 4);
+    S.chars = text.length;
+    return frame;
+  }
+
+  /* ---------- 绘制 ---------- */
+  function drawFrame(i) {
+    var f = getFrame(i);
+    var quiet = 4;
+    var total = f.n + quiet * 2;
+    var stage = $('stage');
+    var dpr = window.devicePixelRatio || 1;
+    var availW = stage.clientWidth - 28;
+    var availH = stage.clientHeight - 28;
+    var side = Math.max(120, Math.min(availW, availH));
+    var scale = Math.max(1, Math.floor((side * dpr) / total));
+    var px = scale * total;
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px; canvas.height = px;
+    }
+    canvas.style.width = Math.floor(px / dpr) + 'px';
+    canvas.style.height = Math.floor(px / dpr) + 'px';
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, px, px);
+    ctx.fillStyle = '#000000';
+    var n = f.n, m = f.modules;
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (m[r * n + c]) {
+          ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+        }
+      }
+    }
+    $('hudIdx').textContent = i + 1;
+  }
+
+  /* ---------- 播放循环 ---------- */
+  // 按序号顺序循环播放：接收端从任意一帧进入都能线性补齐，效率最高
+  function makeOrder(n) {
+    var a = new Array(n);
+    for (var i = 0; i < n; i++) a[i] = i;
+    return a;
+  }
+
+  // 当前播放列表：普通模式是全部帧的升序，补帧模式是用户指定的缺帧号列表
+  function activeList() {
+    return (S.manual && S.manual.length) ? S.manual : S.order;
+  }
+
+  function currentIndex() {
+    var list = activeList();
+    return list.length ? list[S.pos] : 0;
+  }
+
+  function updateBar() {
+    var list = activeList();
+    if (!list.length) return;
+    $('barFill').style.width = ((S.pos + 1) / list.length * 100).toFixed(2) + '%';
+  }
+
+  function schedule() {
+    var base = 1000 / parseInt($('fps').value, 10);
+    S.timer = setTimeout(function () {
+      if (!S.playing) return;
+      var list = activeList();
+      S.pos++;
+      if (S.pos >= list.length) {
+        S.pos = 0;
+        S.round++;
+        $('hudRound').textContent = S.round;
+      }
+      drawFrame(list[S.pos]);
+      updateBar();
+      // 顺手预热下一帧，避免卡顿
+      var ahead = list[(S.pos + 1) % list.length];
+      setTimeout(function () { if (!S.cache.has(ahead)) getFrame(ahead); }, 0);
+      // 帧间隔加 ±10% 轻微抖动：打乱摄像头采样与屏幕刷新之间的固定节拍，
+      // 避免某些帧总是恰好落在切换瞬间；平均速度不变、顺序也不变
+      schedule();
+    }, base * (0.9 + Math.random() * 0.2));
+  }
+
+  function play() {
+    if (!S.bytes) return;
+    S.playing = true;
+    $('btnPlay').textContent = '暂停';
+    $('hud').style.display = 'flex';
+    $('hud2').style.display = 'flex';
+    canvas.style.display = 'block';
+    $('ph').style.display = 'none';
+    drawFrame(currentIndex());
+    updateBar();
+    schedule();
+  }
+
+  function pause() {
+    S.playing = false;
+    clearTimeout(S.timer);
+    S.timer = null;
+    $('btnPlay').textContent = '继续播放';
+  }
+
+  /* ---------- 文件处理 ---------- */
+  function chunkSize() { return parseInt($('chunk').value, 10); }
+
+  // 把每个档位实际对应的二维码版本标在选择框里，方便判断好不好扫
+  function labelChunkOptions() {
+    var ecc = $('ecc').value;
+    var names = { 250: '好扫', 500: '推荐', 900: '更快', 1300: '最快' };
+    var opts = $('chunk').querySelectorAll('option');
+    for (var i = 0; i < opts.length; i++) {
+      var n = parseInt(opts[i].value, 10);
+      try {
+        var text = LC.frameText(1, 100, 5, new Uint8Array(n));
+        var qr = qrcode(0, ecc);
+        qr.addData(text, 'Alphanumeric');
+        qr.make();
+        var ver = Math.round((qr.getModuleCount() - 17) / 4);
+        opts[i].textContent = n + ' B · V' + ver + ' · ' + (names[n] || '');
+      } catch (e) {
+        opts[i].textContent = n + ' B';
+      }
+    }
+  }
+
+  function rebuild() {
+    if (!S.bytes) return;
+    S.cache.clear();
+    S.fileId = LC.newFileId();
+    var built;
+    try {
+      built = LC.encodeFile(S.bytes, chunkSize(), { name: S.name, type: S.type });
+    } catch (err) {
+      $('statFrames').textContent = '—';
+      $('statTime').textContent = '—';
+      $('statRate').textContent = '—';
+      $('statVer').textContent = '—';
+      showErr('编码失败：' + (err && err.message ? err.message : '文件过大'));
+      return;
+    }
+    S.chunks = built.payloads;
+    S.total = built.total;
+    S.dataCount = built.dataCount;
+    S.parityCount = built.parityCount;
+    S.pos = 0;
+    S.order = makeOrder(S.total);
+    S.round = 1;
+    S.manual = null;
+    $('btnManual').textContent = '只播这些帧';
+    $('btnAll').style.display = 'none';
+    $('manualHint').textContent = '接收端底部会列出缺失帧号，点一下可复制，粘贴到这里定向补发。';
+    $('hudTotal').textContent = S.total;
+    $('hudRound').textContent = 1;
+    $('statFrames').textContent = S.total;
+
+    var fps = parseInt($('fps').value, 10);
+    $('statTime').textContent = humanTime(S.total / fps);
+    $('statRate').textContent = (chunkSize() * fps / 1.15 / 1024).toFixed(1) + ' KB/s';
+
+    // 预生成首帧与首个数据帧，取更大的版本号更有代表性
+    try {
+      var f0 = getFrame(0);
+      var ver = S.version, chars = f0.chars;
+      if (S.total > 1) {
+        var f1 = getFrame(1);
+        ver = Math.max(ver, S.version);
+        chars = f1.chars;
+      }
+      $('statVer').textContent = 'V' + ver + ' · ' + chars + ' 字符';
+    } catch (e) {
+      $('statVer').textContent = '—';
+      showErr('二维码生成失败：数据量超出容量，请降低每帧数据量');
+    }
+    $('hudIdx').textContent = currentIndex() + 1;
+    canvas.style.display = 'block';
+    $('ph').style.display = 'none';
+    drawFrame(currentIndex());
+    updateBar();
+    if (S.playing) { clearTimeout(S.timer); schedule(); }
+  }
+
+  function acceptFile(file) {
+    if (!file) return;
+    showErr('');
+    if (file.size > 64 * 1024 * 1024) {
+      showErr('文件过大（>64MB），光学传输会非常慢，建议改用其他方式');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      S.bytes = new Uint8Array(reader.result);
+      S.name = file.name || 'file.bin';
+      S.type = file.type || '';
+      $('fname').textContent = S.name;
+      $('fmeta').textContent = human(S.bytes.length) + (S.type ? ' · ' + S.type : '');
+      $('fileCard').classList.add('show');
+      rebuild();
+      ['btnPlay', 'btnRestart', 'btnFull', 'btnManual'].forEach(function (id) { $(id).disabled = false; });
+      $('btnPlay').textContent = '开始播放';
+    };
+    reader.onerror = function () { showErr('文件读取失败'); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  /* ---------- 补发指定帧 ---------- */
+  // 解析 "12,45,78" 或 "80-85" 形式的帧号（从 1 开始），返回帧索引数组
+  function parseFrameList(text, total) {
+    var out = [], seen = {};
+    function add(n) {
+      if (n < 1 || n > total || seen[n]) return;
+      seen[n] = 1;
+      out.push(n - 1);
+    }
+    var parts = String(text || '').split(/[,，;；、\s]+/);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (!p) continue;
+      var m = p.match(/^(\d+)[-~](\d+)$/);
+      if (m) {
+        var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        if (a > b) { var t = a; a = b; b = t; }
+        // 防止误输入超大区间（如 1-99999）
+        if (b - a > total) b = a + total - 1;
+        for (var k = a; k <= b; k++) add(k);
+      } else if (/^\d+$/.test(p)) {
+        add(parseInt(p, 10));
+      }
+    }
+    return out;
+  }
+
+  function describeList(list) {
+    var nums = list.map(function (n) { return n + 1; });
+    if (nums.length <= 12) return nums.join(',');
+    return nums.slice(0, 12).join(',') + ' … 共 ' + nums.length + ' 帧';
+  }
+
+  function startManual() {
+    if (!S.bytes) return;
+    var list = parseFrameList($('manualInput').value, S.total);
+    if (!list.length) {
+      showErr('没有识别到有效帧号，请输入 1 ~ ' + S.total + ' 之间的帧号，例如 12,45,78 或 80-85');
+      return;
+    }
+    showErr('');
+    S.manual = list;
+    S.pos = 0;
+    S.round = 1;
+    $('hudRound').textContent = 1;
+    $('btnManual').textContent = '更新补发列表';
+    $('btnAll').style.display = '';
+    $('manualHint').textContent = '补帧模式：只循环播放 ' + describeList(list);
+    $('hudIdx').textContent = list[0] + 1;
+    drawFrame(list[0]);
+    updateBar();
+    if (S.playing) { clearTimeout(S.timer); schedule(); }
+    else if ($('btnPlay').textContent === '继续播放') { /* 等用户点击继续 */ }
+  }
+
+  function clearManual() {
+    S.manual = null;
+    S.pos = 0;
+    S.round = 1;
+    $('hudRound').textContent = 1;
+    $('btnManual').textContent = '只播这些帧';
+    $('btnAll').style.display = 'none';
+    $('manualHint').textContent = '接收端底部会列出缺失帧号，点一下可复制，粘贴到这里定向补发。';
+    if (!S.bytes) return;
+    drawFrame(currentIndex());
+    updateBar();
+    if (S.playing) { clearTimeout(S.timer); schedule(); }
+  }
+
+  $('btnManual').addEventListener('click', startManual);
+  $('btnAll').addEventListener('click', function () { showErr(''); clearManual(); });
+  $('manualInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); startManual(); }
+  });
+
+  /* ---------- 事件绑定 ---------- */
+  var drop = $('drop');
+  drop.addEventListener('click', function () { $('file').click(); });
+  drop.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); }
+  });
+  $('file').addEventListener('change', function (e) { acceptFile(e.target.files[0]); });
+
+  ['dragenter', 'dragover'].forEach(function (t) {
+    drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (t) {
+    drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) {
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    acceptFile(f);
+  });
+  // 防止拖到窗口其它位置时浏览器直接打开文件
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  $('btnPlay').addEventListener('click', function () {
+    if (!S.bytes) return;
+    if (S.playing) pause(); else play();
+  });
+  $('btnRestart').addEventListener('click', function () {
+    if (!S.bytes) return;
+    S.manual = null;
+    S.pos = 0; S.round = 1;
+    S.order = makeOrder(S.total);
+    $('btnManual').textContent = '只播这些帧';
+    $('btnAll').style.display = 'none';
+    $('manualHint').textContent = '接收端底部会列出缺失帧号，点一下可复制，粘贴到这里定向补发。';
+    $('hudRound').textContent = 1;
+    if (S.playing) { clearTimeout(S.timer); drawFrame(currentIndex()); updateBar(); schedule(); }
+    else { drawFrame(currentIndex()); updateBar(); }
+  });
+  $('btnFull').addEventListener('click', function () {
+    var stage = $('stage');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (stage.requestFullscreen) stage.requestFullscreen();
+  });
+  document.addEventListener('fullscreenchange', function () {
+    setTimeout(function () { if (S.bytes) drawFrame(currentIndex()); }, 80);
+  });
+  window.addEventListener('resize', function () {
+    if (S.bytes && S.chunks.length) { try { drawFrame(currentIndex()); } catch (e) {} }
+  });
+
+  $('chunk').addEventListener('change', function () {
+    if (!S.bytes) return;
+    rebuild();
+    if (!S.playing) drawFrame(currentIndex());
+  });
+  $('ecc').addEventListener('change', function () {
+    labelChunkOptions();
+    if (!S.bytes) return;
+    rebuild();
+    if (!S.playing) drawFrame(currentIndex());
+  });
+  $('fps').addEventListener('input', function () {
+    $('fpsVal').textContent = $('fps').value + ' fps';
+    if (S.bytes) {
+      var fps = parseInt($('fps').value, 10);
+      $('statTime').textContent = humanTime(S.total / fps);
+      $('statRate').textContent = (chunkSize() * fps / 1.15 / 1024).toFixed(1) + ' KB/s';
+      if (S.playing) { clearTimeout(S.timer); schedule(); }
+    }
+  });
+
+  // 空格键暂停/继续
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' && S.bytes && document.activeElement === document.body) {
+      e.preventDefault();
+      S.playing ? pause() : play();
+    }
+  });
+
+  labelChunkOptions();
+})();
+</script>
+</body>
+</html>
